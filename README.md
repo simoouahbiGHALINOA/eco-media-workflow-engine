@@ -1,48 +1,49 @@
 # eco-media-workflow-engine
 
-A state-machine workflow engine with explicit transitions and immutable execution records.
+A dependency-aware media release workflow API built with Node.js 22 and the built-in HTTP server. It validates release assets and prerequisites, records editorial and rights decisions, and blocks publication until every gate is satisfied.
 
-## Domain
-
-This repository implements a concrete media production design around assets and publication records.
-
-## Architecture
-
-- Domain-specific entity validation
-- Atomic JSON persistence with startup recovery
-- Immutable audit history
-- REST-style HTTP endpoints
-- Dependency-free runtime
-- Focused unit/integration tests
-- GitHub Actions CI
-
-## API
-
-Start with:
+## Run and validate
 
 ```powershell
 npm ci
 npm start
 ```
 
-- `GET /health`
-- `GET /assets`
-- `POST /assets`
-
-Example:
+In another terminal:
 
 ```powershell
-curl.exe -H "Content-Type: application/json" -d "{\"id\":\"demo-1\",\"status\":\"active\"}" http://127.0.0.1:4173/assets
-```
-
-## Tests
-
-```powershell
-npm ci
+npm run lint
 npm test
-npm run check
+npm run build
 ```
 
-## Scope
+The service listens on `127.0.0.1:4173` by default. Configure `PORT` and `ECO_DATA_DIR` to change the listener and JSON state location.
 
-This is a complete standalone starter with real validation and persistence. It is not a hosted SaaS deployment, and external identity, scaling, and operator integrations are intentionally not included.
+## API
+
+- `GET /health`
+- `GET /releases`
+- `POST /releases` with `id`, `title`, one or more `assets`, and optional existing `dependencies`
+- `GET /releases/{id}`
+- `POST /releases/{id}/submit`
+- `POST /releases/{id}/approvals` with `role` (`editorial` or `rights`), `approver`, and `decision` (`approved` or `rejected`)
+- `POST /releases/{id}/publish`
+
+Create a draft and submit it for review:
+
+```powershell
+curl.exe -H "Content-Type: application/json" -d "{\"id\":\"episode-42\",\"title\":\"Episode 42\",\"assets\":[\"master.mov\",\"captions.vtt\"]}" http://127.0.0.1:4173/releases
+curl.exe -X POST http://127.0.0.1:4173/releases/episode-42/submit
+```
+
+Record each required approval separately, then publish:
+
+```powershell
+curl.exe -H "Content-Type: application/json" -d "{\"role\":\"editorial\",\"approver\":\"editor-1\",\"decision\":\"approved\"}" http://127.0.0.1:4173/releases/episode-42/approvals
+curl.exe -H "Content-Type: application/json" -d "{\"role\":\"rights\",\"approver\":\"reviewer-1\",\"decision\":\"approved\"}" http://127.0.0.1:4173/releases/episode-42/approvals
+curl.exe -X POST http://127.0.0.1:4173/releases/episode-42/publish
+```
+
+## Design and scope
+
+See [architecture](docs/architecture.md) for state transitions, route details, and persistence behavior. The API is a single-process starter using atomic local JSON storage; it does not provide authentication, shared multi-instance storage, or a hosted release system.
